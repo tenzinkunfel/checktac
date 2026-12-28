@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CheckTac — Chess Tactics Tic-Tac-Toe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8.66 2v20M15.33 2v20M2 8.66h20M2 15.33h20" stroke="currentColor" stroke-width="1.2" opacity="0.45"/>
+          <path d="M10.4 10.4l3.2 3.2M13.6 10.4l-3.2 3.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          <circle cx="18.5" cy="5.5" r="2" fill="#1bb39a"/>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">CheckTac</span>
+          <span class="brand-sub">Tactics engine</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="segmented" role="group" aria-label="Game mode">
+          <button type="button" class="seg-btn is-active" data-mode="classic" title="Exact minimax with Stalemate and Draw detection">Classic</button>
+          <button type="button" class="seg-btn" data-mode="threefold" title="Max 3 pieces per side with Threefold Repetition draw">Threefold</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Time control">
+          <button type="button" class="seg-btn is-active" data-clock="unlimited" title="No clock">No limit</button>
+          <button type="button" class="seg-btn" data-clock="rapid" title="30 seconds + 3s increment per move">Rapid</button>
+          <button type="button" class="seg-btn" data-clock="blitz" title="10 seconds + 1s increment per move">Blitz</button>
+          <button type="button" class="seg-btn" data-clock="bullet" title="5 seconds per move, no increment">Bullet</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Opponent">
+          <button type="button" class="seg-btn is-active" data-opponent="bot">vs Bot</button>
+          <button type="button" class="seg-btn" data-opponent="pvp">2 Players</button>
+        </div>
+
+        <button type="button" class="icon-btn" id="soundToggle" aria-label="Toggle sound" title="Toggle sound">
+          <svg id="soundIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="soundIconOff" class="is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Analysis Workspace -->
+    <main class="workspace">
+      <!-- Left Stage: Eval Bar + 3x3 Board -->
+      <section class="board-stage" aria-label="Game board">
+        <!-- Player Strip: O (Top / Black side) -->
+        <div class="player-strip" id="stripO">
+          <div class="player-identity">
+            <span class="piece-chip piece-chip-o" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                <circle cx="12" cy="12" r="8"/>
+              </svg>
+            </span>
+            <span class="player-name" id="nameO">Club Bot</span>
+            <span class="player-role" id="roleO">O · Black</span>
+          </div>
+          <div class="player-metrics">
+            <span class="chess-clock is-hidden" id="clockO" aria-label="O clock">0:30</span>
+            <span class="accuracy-pill" id="accO" title="Move accuracy">—</span>
+            <span class="score-tally" id="scoreO">0</span>
+          </div>
+        </div>
+
+        <!-- Board + Evaluation Bar Row -->
+        <div class="board-frame" id="boardFrame">
+          <!-- Live Evaluation Bar -->
+          <div class="eval-bar" id="evalBar" role="meter" aria-label="Position evaluation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <div class="eval-fill-dark"></div>
+            <div class="eval-fill-light" id="evalFillLight"></div>
+            <span class="eval-label eval-label-top" id="evalLabelTop"></span>
+            <span class="eval-label eval-label-bottom" id="evalLabelBottom">0.0</span>
+          </div>
+
+          <!-- 3x3 Board Wrapper -->
+          <div class="board-wrap" id="boardWrap">
+            <div class="board-grid" id="boardGrid" role="grid" aria-label="CheckTac 3 by 3 board">
+              <!-- Cells generated by app.js -->
+            </div>
+
+            <!-- Tactical SVG Overlay: Threat arrows, Hint arrows, Winning beam, Sparkles -->
+            <svg class="board-overlay" id="boardOverlay" viewBox="0 0 300 300" aria-hidden="true">
+              <defs>
+                <marker id="arrowThreat" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                  <path d="M0,0.5 L5.5,3 L0,5.5 Z" fill="#e0a838"/>
+                </marker>
+                <marker id="arrowFork" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                  <path d="M0,0.5 L5.5,3 L0,5.5 Z" fill="#1bb39a"/>
+                </marker>
+                <marker id="arrowHint" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                  <path d="M0,0.5 L5.5,3 L0,5.5 Z" fill="#5c9ce6"/>
+                </marker>
+                <marker id="arrowBlunder" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                  <path d="M0,0.5 L5.5,3 L0,5.5 Z" fill="#dc4a4a"/>
+                </marker>
+              </defs>
+              <g id="overlayEffects"></g>
+              <g id="overlayArrows"></g>
+              <g id="overlayWinBeam"></g>
+              <g id="overlayParticles"></g>
+            </svg>
+
+            <!-- Floating Verdict Banner (Brief celebration for Check, Fork, Checkmate, Stalemate, Draw) -->
+            <div class="board-toast" id="boardToast" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- Player Strip: X (Bottom / White side) -->
+        <div class="player-strip is-turn" id="stripX">
+          <div class="player-identity">
+            <span class="piece-chip piece-chip-x" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                <path d="M6 6l12 12M18 6L6 18"/>
+              </svg>
+            </span>
+            <span class="player-name" id="nameX">You</span>
+            <span class="player-role" id="roleX">X · White</span>
+          </div>
+          <div class="player-metrics">
+            <span class="chess-clock is-hidden" id="clockX" aria-label="X clock">0:30</span>
+            <span class="accuracy-pill" id="accX" title="Move accuracy">—</span>
+            <span class="score-tally" id="scoreX">0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Analysis Sheet -->
+      <aside class="analysis-panel" aria-label="Move analysis">
+        <!-- Coach Verdict Card -->
+        <section class="panel-card verdict-card" id="verdictCard">
+          <div class="verdict-head">
+            <div class="verdict-badge" id="verdictBadge" data-type="ready">
+              <span id="verdictSymbol">—</span>
+            </div>
+            <div class="verdict-meta">
+              <div class="verdict-title-row">
+                <h1 class="verdict-title" id="verdictTitle">Your turn</h1>
+                <span class="verdict-eval" id="verdictEval">0.0</span>
+              </div>
+              <p class="verdict-desc" id="verdictDesc">Place X on any square. Every move is graded by the engine.</p>
+            </div>
+          </div>
+          <div class="verdict-footer is-hidden" id="verdictFooter">
+            <span class="verdict-shift" id="verdictShift">0.0 → 0.0</span>
+            <button type="button" class="text-action is-hidden" id="showBestBtn">Show best</button>
+          </div>
+        </section>
+
+        <!-- Bot Difficulty & Mode Context -->
+        <section class="panel-card settings-card" id="botSettingsCard">
+          <div class="settings-row">
+            <span class="settings-label">Engine strength</span>
+            <div class="segmented segmented-sm" role="group" aria-label="Bot difficulty">
+              <button type="button" class="seg-btn" data-difficulty="casual">Casual</button>
+              <button type="button" class="seg-btn is-active" data-difficulty="club">Club</button>
+              <button type="button" class="seg-btn" data-difficulty="master">Master</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">You play</span>
+            <div class="segmented segmented-sm" role="group" aria-label="Your side">
+              <button type="button" class="seg-btn is-active" data-side="X">X (First)</button>
+              <button type="button" class="seg-btn" data-side="O">O (Second)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Move History (Algebraic Sheet) -->
+        <section class="panel-card history-card">
+          <div class="card-header">
+            <h2 class="card-title">Moves</h2>
+            <div class="history-nav">
+              <span class="move-counter" id="moveCounter">Move 0</span>
+              <div class="nav-arrows">
+                <button type="button" class="mini-btn" id="stepBackBtn" aria-label="Previous move" title="Previous move (Left Arrow)" disabled>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button type="button" class="mini-btn" id="stepFwdBtn" aria-label="Next move" title="Next move (Right Arrow)" disabled>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="history-scroll" id="historyScroll">
+            <div class="history-empty" id="historyEmpty">No moves recorded yet</div>
+            <ol class="history-list" id="historyList" aria-label="Move list"></ol>
+          </div>
+
+          <!-- Move Classification Summary Tally -->
+          <div class="verdict-legend" id="verdictLegend" aria-label="Move counts">
+            <span class="legend-chip" data-kind="brilliant" title="Brilliant"><span class="l-dot">!!</span><span class="l-count" id="cnt-brilliant">0</span></span>
+            <span class="legend-chip" data-kind="great" title="Great"><span class="l-dot">!</span><span class="l-count" id="cnt-great">0</span></span>
+            <span class="legend-chip" data-kind="best" title="Best"><span class="l-dot">★</span><span class="l-count" id="cnt-best">0</span></span>
+            <span class="legend-chip" data-kind="inaccuracy" title="Inaccuracy"><span class="l-dot">?!</span><span class="l-count" id="cnt-inaccuracy">0</span></span>
+            <span class="legend-chip" data-kind="mistake" title="Mistake"><span class="l-dot">?</span><span class="l-count" id="cnt-mistake">0</span></span>
+            <span class="legend-chip" data-kind="blunder" title="Blunder"><span class="l-dot">??</span><span class="l-count" id="cnt-blunder">0</span></span>
+          </div>
+        </section>
+
+        <!-- Primary Action Bar -->
+        <div class="action-bar">
+          <button type="button" class="btn btn-secondary" id="undoBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            Undo
+          </button>
+          <button type="button" class="btn btn-secondary" id="hintBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.3h6c0-1 .3-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>
+            Hint
+          </button>
+          <button type="button" class="btn btn-secondary" id="drawBtn" title="Offer a draw when balanced">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M5 8h14"/><path d="M5 16h14"/></svg>
+            Draw
+          </button>
+          <button type="button" class="btn btn-primary" id="newGameBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            New game
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Subtle Keyboard Shortcut Bar -->
+    <footer class="shortcut-bar" aria-label="Keyboard shortcuts">
+      <div class="shortcuts">
+        <span class="shortcut"><kbd>1–9</kbd> Play</span>
+        <span class="shortcut"><kbd>H</kbd> Hint</span>
+        <span class="shortcut"><kbd>Z</kbd> Undo</span>
+        <span class="shortcut"><kbd>←</kbd><kbd>→</kbd> Replay</span>
+        <span class="shortcut"><kbd>R</kbd> New game</span>
+      </div>
+      <div class="mode-hint" id="modeHint">Exact minimax · Stalemate and dead positions detected automatically</div>
+    </footer>
+  </div>
+
+  <!-- Local Anime.js v4/v5 bundle -->
+  <script src="vendor/anime.umd.min.js"></script>
+  <script src="engine.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
